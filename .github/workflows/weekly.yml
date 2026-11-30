@@ -30,7 +30,7 @@ jobs:
           NAVER_LEGACY_CLIENT_ID: ${{ secrets.NAVER_LEGACY_CLIENT_ID }}
           NAVER_LEGACY_CLIENT_SECRET: ${{ secrets.NAVER_LEGACY_CLIENT_SECRET }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-          DASHBOARD_URL: ${{ vars.DASHBOARD_URL }}
+          DASHBOARD_URL: ${{ vars.DASHBOARD_URL || 'https://sykun1116.github.io/competitor-radar/' }}
         run: python weekly.py
 
       - name: 결과 저장 (대시보드 자동 갱신)
