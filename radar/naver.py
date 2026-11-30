@@ -38,7 +38,8 @@ class SearchAdClient:
     def __init__(self, api_key=None, secret=None, customer_id=None):
         self.api_key = (api_key or os.environ["NAVER_AD_API_KEY"]).strip()
         self.secret = (secret or os.environ["NAVER_AD_SECRET"]).strip()
-        self.customer_id = str(customer_id or os.environ["NAVER_AD_CUSTOMER_ID"]).strip()
+        import re
+        self.customer_id = re.sub(r"\D", "", str(customer_id or os.environ["NAVER_AD_CUSTOMER_ID"]))  # 숫자만
 
     def _headers(self, method, uri):
         ts = str(int(time.time() * 1000))
