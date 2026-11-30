@@ -53,8 +53,16 @@ def run_live(today, cfg, cats):
 
     ad, oa = SearchAdClient(), OpenApiClient()
     # 시작 전에 두 API 키가 맞는지 먼저 확인
-    print("[점검] 검색광고 API:", ad.keyword_tool(["크림"])[:1])
-    print("[점검] API HUB 검색어 트렌드:", list(oa.trend(["크림"], "2026-01-01", "2026-02-28").keys()))
+    errs = []
+    for name, fn in [("검색광고 API", lambda: ad.keyword_tool(["크림"])[:1]),
+                     ("API HUB 검색어 트렌드", lambda: list(oa.trend(["크림"], "2026-01-01", "2026-02-28")))]:
+        try:
+            print(f"[점검] {name}: OK", fn())
+        except Exception as e:
+            print(f"[점검] {name}: 실패 → {e}")
+            errs.append(name)
+    if errs:
+        raise SystemExit(f"키 확인 필요: {', '.join(errs)}")
     kws = store.load_keywords()
     exclude = {_norm(x) for x in cats.get("exclude", [])}
     volumes = {}
