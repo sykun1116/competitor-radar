@@ -76,6 +76,7 @@
   <div class="kpis" id="kpis"></div>
   <div class="changes" id="changes"></div>
   <div class="toolbar">
+    <select id="kind"><option value="brand">브랜드만</option><option value="unknown">확인 필요 (새로 발견)</option><option value="generic">일반 키워드</option><option value="all">전체</option></select>
     <input type="search" id="q" placeholder="키워드 검색">
     <div class="gchips" id="grades"></div>
     <select id="pat"><option value="">모든 패턴</option></select>
@@ -92,7 +93,7 @@
 const GRADES = [["SS","🔥🔥SS","g-SS"],["A","🔥A","g-A"],["1.5","📊1.5등급","g-15"],["A-안정","🔵A-안정","g-Aa"],["B","📌B","g-B"],["B-하락","📉B-하락","g-Bd"],["B-안정","🔵B-안정","g-Ba"]];
 const GORD = Object.fromEntries(GRADES.map((g,i)=>[g[0],i]));
 const UP = new Set(["신규","급가속","재부상","성장중"]), DN = new Set(["고점→하락","하락중"]);
-const S = {group:"전체", cat:null, q:"", grades:new Set(), pat:"", onlyNew:false, showAll:false, sort:"grade", dir:1, open:null};
+const S = {kind:"brand", group:"전체", cat:null, q:"", grades:new Set(), pat:"", onlyNew:false, showAll:false, sort:"grade", dir:1, open:null};
 let D;
 
 const fmt = n => n==null ? "–" : n.toLocaleString("ko-KR");
@@ -119,7 +120,8 @@ function spark(t,w=120,h=30,big=false){
   return `<svg width="${w}" height="${h+(big?18:0)}" viewBox="0 0 ${w} ${h+(big?18:0)}"><polygon points="2,${h-3} ${pts} ${w-2},${h-3}" fill="${col}" opacity=".08"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="${big?2:1.5}"/>${extra}</svg>`;
 }
 
-function inScope(r){ return (S.group==="전체"||r.group===S.group) && (!S.cat||r.category===S.cat); }
+function kindOk(r){ return S.kind==="all" || (r.kind||"unknown")===S.kind; }
+function inScope(r){ return kindOk(r) && (S.group==="전체"||r.group===S.group) && (!S.cat||r.category===S.cat); }
 function rows(){
   let rs = D.rows.filter(r => inScope(r) && (S.showAll || r.grade));
   if(S.q) rs = rs.filter(r=>r.keyword.toLowerCase().includes(S.q.toLowerCase()));
@@ -138,7 +140,7 @@ function renderTabs(){
   tabs.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{S.group=b.dataset.g;S.cat=null;render();});
 }
 function renderCats(){
-  const graded = D.rows.filter(r=>r.grade);
+  const graded = D.rows.filter(r=>r.grade&&kindOk(r));
   const groups = S.group==="전체" ? Object.keys(D.structure) : [S.group];
   const all = graded.filter(r=>S.group==="전체"||r.group===S.group).length;
   let h = `<button class="chip ${!S.cat?"on":""}" data-c="">전체<b>${all}</b></button>`;
@@ -155,7 +157,7 @@ function renderKpis(){
   const hot = rs.filter(r=>r.pattern==="급가속"||r.pattern==="재부상"||r.pattern==="신규").length;
   const rev = rs.reduce((a,r)=>a+r.revenue,0);
   kpis.innerHTML = [
-    ["추적 중인 등급 키워드", `${rs.length}<small>개</small>`],
+    [S.kind==="brand"?"추적 중인 브랜드 키워드":"추적 중인 키워드", `${rs.length}<small>개</small>`],
     ["🔥🔥SS 등급", `${ss}<small>개</small>`],
     ["⭐ 이번 주 신규 진입", `${nw}<small>개</small>`],
     ["급가속·재부상·신규", `${hot}<small>개</small>`],
@@ -184,7 +186,7 @@ function renderTable(){
     const sc = UP.has(r.pattern)?"up":DN.has(r.pattern)?"dn":"";
     const d = r.vol_delta==null ? `<span class="d">–</span>` : `<span class="d ${r.vol_delta>0?"up":r.vol_delta<0?"dn":""}">${r.vol_delta>0?"+":""}${r.vol_delta}%</span>`;
     let h = `<tr class="r" data-k="${esc(r.keyword)}"><td class="cat">${i+1}</td><td>${gb(r.grade)}</td>
-      <td><span class="kw">${esc(r.keyword)}</span>${r.is_new?'<span class="new">NEW</span>':""}</td>
+      <td><span class="kw">${esc(r.keyword)}</span>${r.is_new?'<span class="new">NEW</span>':""}${r.kind==="unknown"?'<span class="new" style="background:#e6f2ff">확인 필요</span>':""}</td>
       <td class="cat">${r.group} · ${r.category}</td><td class="num"><b>${fmt(r.volume)}</b></td><td class="num">${d}</td>
       <td class="num">${eok(r.revenue)}</td><td><span class="st ${sc}">${esc(r.status)}</span></td>
       <td class="fresh">${r.freshness}</td><td>${spark(r.trend)}</td><td class="num cat">${fmt(r.products)}</td></tr>`;
@@ -194,6 +196,7 @@ function renderTable(){
         <div style="line-height:1.9;font-size:13px">
           <div><b>${esc(r.keyword)}</b> ${gb(r.grade)} ${r.prev_grade&&r.prev_grade!==r.grade?`<span class="cat">(지난주 ${r.prev_grade})</span>`:""}</div>
           <div>패턴: <b>${r.pattern}</b> ${r.change?`(${r.change>0?"+":""}${r.change}%)`:""}</div>
+          <div>${r.kind==="brand"?`브랜드: <b>${esc(r.brand||"")}</b>`:r.kind==="unknown"?"브랜드인지 확인 필요 (config/brands.yaml에 추가하면 브랜드로 분류)":"일반 키워드"}</div>
           <div>검색 시작 후 ${r.age}개월 · 처음 추적 ${r.first_seen||"–"} · ${r.source==="auto"?"자동 발굴":"직접 추가"}</div>
           <div><a href="https://search.shopping.naver.com/search/all?query=${encodeURIComponent(r.keyword)}" target="_blank">네이버쇼핑 ↗</a> ·
                <a href="https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=KR&q=${encodeURIComponent(r.keyword)}" target="_blank">메타 광고 라이브러리 ↗</a> ·
@@ -214,6 +217,7 @@ function init(data){
   D=data;
   meta.textContent = `마지막 업데이트 ${D.updated}${D.prev_date?` · 지난주(${D.prev_date}) 대비`:""} · 매주 월요일 자동 갱신`;
   [...new Set(D.rows.map(r=>r.pattern))].sort().forEach(p=>pat.insertAdjacentHTML("beforeend",`<option>${p}</option>`));
+  kind.onchange=()=>{S.kind=kind.value;S.cat=null;render();};
   q.oninput=()=>{S.q=q.value;renderTable();};
   pat.onchange=()=>{S.pat=pat.value;renderTable();};
   onlyNew.onchange=()=>{S.onlyNew=onlyNew.checked;renderTable();};

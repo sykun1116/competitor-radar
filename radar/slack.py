@@ -22,16 +22,22 @@ def _eok(won):
 
 
 def build_messages(latest, top_n=15, dashboard_url=None):
-    rows = [r for r in latest["rows"] if r["grade"]]
+    allg = [r for r in latest["rows"] if r["grade"]]
+    rows = [r for r in allg if r.get("kind") == "brand"]
+    review = sorted([r for r in allg if r.get("kind") == "unknown"], key=lambda r: -r["volume"])[:10]
     ch = latest["changes"]
+    brand_kw = {r["keyword"] for r in rows}
+    ch = {k: [x for x in v if x in brand_kw] for k, v in ch.items()}
     head = [
         f"*A급 경쟁사 주간 업데이트* — {latest['updated']}",
-        "_신규폭발 키워드 + 검색량·추정매출 (검색량 높은 순)_",
+        "_브랜드 키워드 · 검색량·추정매출 (검색량 높은 순)_",
     ]
     if ch["new_entries"] or ch["upgrades"]:
         head.append(
             f"⭐ 이번 주 신규 진입 {len(ch['new_entries'])}개 · 등급 상승 {len(ch['upgrades'])}개"
         )
+    if review:
+        head.append("🔎 새로 발견 · 브랜드인지 확인 필요: " + ", ".join(r["keyword"] for r in review))
     if dashboard_url:
         head.append(f"<{dashboard_url}|📊 대시보드에서 전체 보기>")
 

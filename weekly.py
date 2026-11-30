@@ -13,6 +13,7 @@ import yaml
 from radar import store
 from radar.analyze import analyze_keyword, GRADE_ORDER
 from radar import slack
+from radar import kinds
 
 ROOT = Path(__file__).resolve().parent
 KST = dt.timezone(dt.timedelta(hours=9))
@@ -71,7 +72,7 @@ def run_live(today, cfg, cats):
     for g, cs in cats["groups"].items():
         for c, spec in cs.items():
             for k in spec.get("track") or []:
-                kws.setdefault(k, {"group": g, "category": c, "source": "track", "first_seen": today})
+                kws.setdefault(k, {"group": g, "category": c, "source": "track", "first_seen": today, "kind": "brand"})
 
     # 2) 씨앗 키워드 → 연관 키워드에서 신규 발굴
     added = 0
@@ -84,7 +85,7 @@ def run_live(today, cfg, cats):
                     if v < cfg["discover_min_volume"] or _norm(k) in exclude:
                         continue
                     if k not in kws:
-                        kws[k] = {"group": g, "category": c, "source": "auto", "first_seen": today}
+                        kws[k] = {"group": g, "category": c, "source": "auto", "first_seen": today, "kind": "unknown"}
                         added += 1
     print(f"[발굴] 신규 키워드 {added}개 추가 (총 {len(kws)}개 추적)")
 
@@ -119,6 +120,10 @@ def run_live(today, cfg, cats):
 
 
 def finish(today, rows, cfg, cats, send_slack=True):
+    b, x = kinds.load()
+    for r in rows:
+        r["kind"] = kinds.classify(r["keyword"], {"kind": r.get("kind", "unknown")}, b, x)
+        r["brand"] = kinds.brand_of(r["keyword"], b) if r["kind"] == "brand" else None
     rows.sort(key=lambda r: (GRADE_ORDER[r["grade"]], -r["volume"]))
     prev_date, prev_rows = store.previous_snapshot(today)
     changes = store.compare(rows, prev_rows)

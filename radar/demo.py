@@ -77,7 +77,7 @@ def demo_weeks(today, cfg, cats):
             else:
                 v = vol if wi == 1 else int(vol * rnd.uniform(0.9, 1.05))
                 ss = s
-            meta = {"group": g, "category": c, "source": "auto", "first_seen": prev_date}
+            meta = {"group": g, "category": c, "source": "auto", "first_seen": prev_date, "kind": "brand"}
             r = analyze_keyword(name, meta, v, ss, cfg, products=rnd.randint(40, 60000))
             rows.append(r)
         weeks.append((date, rows))

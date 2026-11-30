@@ -127,6 +127,7 @@ def analyze_keyword(kw, meta, volume, series, cfg, products=None):
         "group": meta["group"],
         "category": meta["category"],
         "source": meta.get("source", "track"),
+        "kind": meta.get("kind", "unknown"),
         "first_seen": meta.get("first_seen"),
         "volume": volume,
         "revenue": volume * cfg["revenue_per_search"],
