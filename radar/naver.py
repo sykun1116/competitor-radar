@@ -94,6 +94,19 @@ class OpenApiClient:
         self.legacy = {"X-Naver-Client-Id": lid, "X-Naver-Client-Secret": lsec} if lid and lsec else None
 
     def trend(self, keywords, start, end):
+        """5개 묶음으로 조회하고, 묶음이 실패하면 키워드별로 다시 시도. 끝까지 실패한 키워드는 건너뜀."""
+        try:
+            return self._trend(keywords, start, end)
+        except RuntimeError as e:
+            if len(keywords) == 1:
+                print(f"[추이] 건너뜀: {keywords[0]} ({str(e)[:80]})")
+                return {}
+            out = {}
+            for k in keywords:
+                out.update(self.trend([k], start, end))
+            return out
+
+    def _trend(self, keywords, start, end):
         """keywords: 최대 5개. 각 키워드를 별도 그룹으로 넣어 월별 비율을 받음.
         반환: {keyword: {"2024-01": ratio, ...}}
         (그룹끼리 상대값이지만, 분석은 키워드별 자기 최고점 기준으로 정규화하므로 문제 없음)
