@@ -52,6 +52,9 @@ def run_live(today, cfg, cats):
     from radar.naver import SearchAdClient, OpenApiClient
 
     ad, oa = SearchAdClient(), OpenApiClient()
+    # 시작 전에 두 API 키가 맞는지 먼저 확인
+    print("[점검] 검색광고 API:", ad.keyword_tool(["크림"])[:1])
+    print("[점검] API HUB 검색어 트렌드:", list(oa.trend(["크림"], "2026-01-01", "2026-02-28").keys()))
     kws = store.load_keywords()
     exclude = {_norm(x) for x in cats.get("exclude", [])}
     volumes = {}

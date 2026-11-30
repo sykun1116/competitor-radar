@@ -36,9 +36,9 @@ class SearchAdClient:
     """네이버 검색광고 API — 키워드 도구"""
 
     def __init__(self, api_key=None, secret=None, customer_id=None):
-        self.api_key = api_key or os.environ["NAVER_AD_API_KEY"]
-        self.secret = secret or os.environ["NAVER_AD_SECRET"]
-        self.customer_id = customer_id or os.environ["NAVER_AD_CUSTOMER_ID"]
+        self.api_key = (api_key or os.environ["NAVER_AD_API_KEY"]).strip()
+        self.secret = (secret or os.environ["NAVER_AD_SECRET"]).strip()
+        self.customer_id = str(customer_id or os.environ["NAVER_AD_CUSTOMER_ID"]).strip()
 
     def _headers(self, method, uri):
         ts = str(int(time.time() * 1000))
@@ -69,7 +69,8 @@ class SearchAdClient:
             if r.status_code == 429:  # 호출 제한 → 잠깐 쉬고 재시도
                 time.sleep(2 * (attempt + 1))
                 continue
-            r.raise_for_status()
+            if r.status_code >= 400:
+                raise RuntimeError(f"[검색광고 API 오류 {r.status_code}] {r.text[:500]}")
             break
         out = []
         for row in r.json().get("keywordList", []):
@@ -85,8 +86,8 @@ class OpenApiClient:
 
     def __init__(self, client_id=None, client_secret=None):
         self.headers = {
-            "X-NCP-APIGW-API-KEY-ID": client_id or os.environ["NAVER_CLIENT_ID"],
-            "X-NCP-APIGW-API-KEY": client_secret or os.environ["NAVER_CLIENT_SECRET"],
+            "X-NCP-APIGW-API-KEY-ID": (client_id or os.environ["NAVER_CLIENT_ID"]).strip(),
+            "X-NCP-APIGW-API-KEY": (client_secret or os.environ["NAVER_CLIENT_SECRET"]).strip(),
         }
         lid, lsec = os.environ.get("NAVER_LEGACY_CLIENT_ID"), os.environ.get("NAVER_LEGACY_CLIENT_SECRET")
         self.legacy = {"X-Naver-Client-Id": lid, "X-Naver-Client-Secret": lsec} if lid and lsec else None
@@ -112,7 +113,8 @@ class OpenApiClient:
             if r.status_code == 429:
                 time.sleep(2 * (attempt + 1))
                 continue
-            r.raise_for_status()
+            if r.status_code >= 400:
+                raise RuntimeError(f"[API HUB 검색어 트렌드 오류 {r.status_code}] {r.text[:500]}")
             break
         out = {}
         for res in r.json().get("results", []):
