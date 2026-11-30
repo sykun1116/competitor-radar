@@ -12,6 +12,7 @@ def _n(s):
 
 CATS = CFG.parent / "categories.yaml"
 _GENERIC = None
+_INTENT = []
 
 
 def load():
@@ -26,6 +27,8 @@ def load():
     except FileNotFoundError:
         pass
     _GENERIC = sorted((w for w in words if w), key=len, reverse=True)
+    global _INTENT
+    _INTENT = [_n(w) for w in d.get("intent_words") or []]
     return [_n(b) for b in d.get("brands") or []], [_n(x) for x in d.get("exclude") or []]
 
 
@@ -64,6 +67,6 @@ def classify(keyword, meta, brands, exclude):
     if hit_x:
         return "generic"
     kind = meta.get("kind", "unknown")
-    if kind == "unknown" and is_generic(keyword):
+    if kind == "unknown" and (is_generic(keyword) or any(w in _n(keyword) for w in _INTENT)):
         return "generic"
     return kind

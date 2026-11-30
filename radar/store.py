@@ -83,6 +83,10 @@ def save_snapshot(date, rows, changes, prev_date, structure):
             "prev_date": prev_date,
             "structure": structure,
             "changes": changes,
-            "rows": rows,
+            # 대시보드용: 일반 키워드는 빼고, 확인 필요 키워드는 추이 그래프 생략 → 파일 크기 줄이기
+            "rows": [
+                (r if r.get("kind") == "brand" else {**r, "trend": []})
+                for r in rows if r.get("kind") != "generic"
+            ],
         },
     )
