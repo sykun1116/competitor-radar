@@ -5,6 +5,7 @@
   python weekly.py --no-slack
 """
 import argparse
+from collections import defaultdict
 import datetime as dt
 from pathlib import Path
 
@@ -81,7 +82,20 @@ def run_live(today, cfg, cats):
         if m.get("kind") == "brand":
             brand_seeds.setdefault((m["group"], m["category"]), []).append(k)
     budget = cfg.get("max_brand_seeds", 400)
-    added = 0
+    seedwords = {(g, c): [_norm(w) for w in (spec.get("seeds") or [])]
+                 for g, cs in cats["groups"].items() for c, spec in cs.items()}
+
+    def best_cat(k, cands, current=None):
+        """여러 카테고리에서 발견되면, 카테고리 씨앗 단어가 가장 길게 들어간 곳으로"""
+        nk = _norm(k)
+        scored = [(max([len(w) for w in seedwords.get(gc, []) if w in nk] or [0]), gc) for gc in dict.fromkeys(cands)]
+        top = max(sc for sc, _ in scored)
+        if top == 0:
+            return current or cands[0]
+        winners = [gc for sc, gc in scored if sc == top]
+        return current if current in winners else winners[0]
+
+    found = defaultdict(list)
     for g, cs in cats["groups"].items():
         for c, spec in cs.items():
             bs = brand_seeds.get((g, c), [])[: max(0, budget)]
@@ -89,13 +103,26 @@ def run_live(today, cfg, cats):
             seeds = list(dict.fromkeys((spec.get("seeds") or []) + bs))
             for batch in chunks(seeds, 5):
                 for row in ad.keyword_tool(batch):
-                    k, v = row["keyword"], row["volume"]
-                    volumes[_norm(k)] = v
-                    if v < cfg["discover_min_volume"] or _norm(k) in exclude:
-                        continue
-                    if k not in kws:
-                        kws[k] = {"group": g, "category": c, "source": "auto", "first_seen": today, "kind": "unknown"}
-                        added += 1
+                    volumes[_norm(row["keyword"])] = row["volume"]
+                    found[row["keyword"]].append((g, c))
+
+    added = moved = 0
+    for k, cands in found.items():
+        v = volumes.get(_norm(k), 0)
+        if k in kws:
+            m = kws[k]
+            if m.get("source") == "auto":
+                g, c = best_cat(k, cands, (m["group"], m["category"]))
+                if (g, c) != (m["group"], m["category"]):
+                    m["group"], m["category"] = g, c
+                    moved += 1
+            continue
+        if v < cfg["discover_min_volume"] or _norm(k) in exclude:
+            continue
+        g, c = best_cat(k, cands)
+        kws[k] = {"group": g, "category": c, "source": "auto", "first_seen": today, "kind": "unknown"}
+        added += 1
+    print(f"[발굴] 카테고리 이동 {moved}개")
     b, x = kinds.load()
     for k, m in kws.items():
         m["kind"] = kinds.classify(k, m, b, x)
