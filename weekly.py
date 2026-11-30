@@ -110,7 +110,9 @@ def run_live(today, cfg, cats):
     # 4) 데이터랩 추이 (기준 근처 이상인 키워드만 → 일일 호출 한도 1,000회 절약)
     last = (dt.date.fromisoformat(today).replace(day=1) - dt.timedelta(days=1))
     months = month_keys(cfg["trend_start"], (last.year, last.month))
-    candidates = [k for k in kws if volumes.get(_norm(k), 0) >= cfg["grade"].get("c_min", cfg["grade"]["b_min"])]
+    # 일반 키워드는 대시보드에 안 나오므로 추이 조회 생략 (브랜드·확인 필요만) → 실행 시간 단축
+    candidates = [k for k in kws if kws[k].get("kind") != "generic"
+                  and volumes.get(_norm(k), 0) >= cfg["grade"].get("c_min", cfg["grade"]["b_min"])]
     series = {}
     for batch in chunks(candidates, 5):
         res = oa.trend(batch, cfg["trend_start"], last.isoformat())
