@@ -56,7 +56,7 @@
   .g{display:inline-block;padding:3px 8px;border-radius:7px;font-size:12px;font-weight:800}
   .g-SS{background:#ffd9d9;color:#b4161b} .g-A{background:#ffe8cc;color:#b15a00}
   .g-15{background:#e7ebf3;color:#3c4b66} .g-Aa{background:#dceeff;color:#1257a8}
-  .g-B{background:#fff4c2;color:#7a5d00} .g-Bd{background:#ececec;color:#555} .g-Ba{background:#e6f2ff;color:#2d6bb3}
+  .g-B{background:#fff4c2;color:#7a5d00} .g-Bd{background:#ececec;color:#555} .g-Ba{background:#e6f2ff;color:#2d6bb3} .g-C{background:#f3f3f3;color:#777}
   .st{font-size:13px} .st.up{color:var(--up);font-weight:700} .st.dn{color:var(--down)}
   .d{font-size:12.5px} .d.up{color:var(--up)} .d.dn{color:var(--down)}
   .fresh{font-size:12px;color:var(--sub)}
@@ -85,12 +85,12 @@
   </div>
   <div class="tbl"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
   <div class="legend">
-    등급: 🔥🔥SS 검색량 50,000+ · 🔥A 10,000+ 성장중 · 📊1.5등급 10,000+ 고점→하락 · 🔵A-안정 10,000+ 안정 · 📌B 5,000~10,000 성장중 · 📉B-하락 · 🔵B-안정<br>
+    등급: 🔥🔥SS 검색량 50,000+ · 🔥A 10,000+ 성장중 · 📊1.5등급 10,000+ 고점→하락 · 🔵A-안정 10,000+ 안정 · 📌B 5,000~10,000 성장중 · 📉B-하락 · 🔵B-안정 · ⚪C 1,000~5,000<br>
     검색량 = 네이버 검색광고 월간 검색량(PC+모바일) · 추정매출 = 검색량 × 설정 단가(규모 비교용 대략치) · 추이 = 데이터랩 최근 24개월(키워드별 최고점=100)
   </div>
 </main>
 <script>
-const GRADES = [["SS","🔥🔥SS","g-SS"],["A","🔥A","g-A"],["1.5","📊1.5등급","g-15"],["A-안정","🔵A-안정","g-Aa"],["B","📌B","g-B"],["B-하락","📉B-하락","g-Bd"],["B-안정","🔵B-안정","g-Ba"]];
+const GRADES = [["SS","🔥🔥SS","g-SS"],["A","🔥A","g-A"],["1.5","📊1.5등급","g-15"],["A-안정","🔵A-안정","g-Aa"],["B","📌B","g-B"],["B-하락","📉B-하락","g-Bd"],["B-안정","🔵B-안정","g-Ba"],["C","⚪C","g-C"]];
 const GORD = Object.fromEntries(GRADES.map((g,i)=>[g[0],i]));
 const UP = new Set(["신규","급가속","재부상","성장중"]), DN = new Set(["고점→하락","하락중"]);
 const S = {kind:"brand", group:"전체", cat:null, q:"", grades:new Set(), pat:"", onlyNew:false, showAll:false, sort:"grade", dir:1, open:null};

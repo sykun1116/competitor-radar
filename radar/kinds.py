@@ -10,9 +10,43 @@ def _n(s):
     return str(s).replace(" ", "").lower()
 
 
+CATS = CFG.parent / "categories.yaml"
+_GENERIC = None
+
+
 def load():
+    global _GENERIC
     d = yaml.safe_load(CFG.read_text(encoding="utf-8")) or {}
+    words = {_n(w) for w in d.get("generic_words") or []}
+    try:
+        cats = yaml.safe_load(CATS.read_text(encoding="utf-8")) or {}
+        for cs in cats.get("groups", {}).values():
+            for spec in cs.values():
+                words |= {_n(w) for w in spec.get("seeds") or []}
+    except FileNotFoundError:
+        pass
+    _GENERIC = sorted((w for w in words if w), key=len, reverse=True)
     return [_n(b) for b in d.get("brands") or []], [_n(x) for x in d.get("exclude") or []]
+
+
+def is_generic(keyword):
+    """키워드가 일반 단어들로만 이루어져 있으면 True (예: 수분크림추천 = 수분크림+추천)"""
+    k = _n(keyword)
+    if not _GENERIC:
+        return False
+    # 앞에서부터 가장 긴 일반 단어를 떼어내는 방식 (간단한 동적계획법)
+    n = len(k)
+    ok = [False] * (n + 1)
+    ok[0] = True
+    for i in range(n):
+        if not ok[i]:
+            continue
+        for w in _GENERIC:
+            if k.startswith(w, i):
+                ok[i + len(w)] = True
+        if k[i].isdigit():
+            ok[i + 1] = True
+    return ok[n]
 
 
 def brand_of(keyword, brands):
@@ -29,4 +63,7 @@ def classify(keyword, meta, brands, exclude):
         return "brand"
     if hit_x:
         return "generic"
-    return meta.get("kind", "unknown")
+    kind = meta.get("kind", "unknown")
+    if kind == "unknown" and is_generic(keyword):
+        return "generic"
+    return kind

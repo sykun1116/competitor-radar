@@ -75,10 +75,19 @@ def run_live(today, cfg, cats):
                 kws.setdefault(k, {"group": g, "category": c, "source": "track", "first_seen": today, "kind": "brand"})
 
     # 2) 씨앗 키워드 → 연관 키워드에서 신규 발굴
+    #    씨앗 = 설정한 일반 키워드 + 이미 찾은 브랜드 키워드(브랜드 연쇄 발굴)
+    brand_seeds = {}
+    for k, m in sorted(kws.items(), key=lambda kv: kv[1].get("last_volume", 0), reverse=True):
+        if m.get("kind") == "brand":
+            brand_seeds.setdefault((m["group"], m["category"]), []).append(k)
+    budget = cfg.get("max_brand_seeds", 400)
     added = 0
     for g, cs in cats["groups"].items():
         for c, spec in cs.items():
-            for batch in chunks(spec.get("seeds") or [], 5):
+            bs = brand_seeds.get((g, c), [])[: max(0, budget)]
+            budget -= len(bs)
+            seeds = list(dict.fromkeys((spec.get("seeds") or []) + bs))
+            for batch in chunks(seeds, 5):
                 for row in ad.keyword_tool(batch):
                     k, v = row["keyword"], row["volume"]
                     volumes[_norm(k)] = v
@@ -87,7 +96,10 @@ def run_live(today, cfg, cats):
                     if k not in kws:
                         kws[k] = {"group": g, "category": c, "source": "auto", "first_seen": today, "kind": "unknown"}
                         added += 1
-    print(f"[발굴] 신규 키워드 {added}개 추가 (총 {len(kws)}개 추적)")
+    b, x = kinds.load()
+    for k, m in kws.items():
+        m["kind"] = kinds.classify(k, m, b, x)
+    print(f"[발굴] 신규 키워드 {added}개 추가 (총 {len(kws)}개 추적) · 브랜드 씨앗 {sum(len(v) for v in brand_seeds.values())}개 사용")
 
     # 3) 아직 검색량 없는 추적 키워드 조회
     missing = [k for k in kws if _norm(k) not in volumes]
@@ -98,7 +110,7 @@ def run_live(today, cfg, cats):
     # 4) 데이터랩 추이 (기준 근처 이상인 키워드만 → 일일 호출 한도 1,000회 절약)
     last = (dt.date.fromisoformat(today).replace(day=1) - dt.timedelta(days=1))
     months = month_keys(cfg["trend_start"], (last.year, last.month))
-    candidates = [k for k in kws if volumes.get(_norm(k), 0) >= cfg["grade"]["b_min"] * 0.5]
+    candidates = [k for k in kws if volumes.get(_norm(k), 0) >= cfg["grade"].get("c_min", cfg["grade"]["b_min"])]
     series = {}
     for batch in chunks(candidates, 5):
         res = oa.trend(batch, cfg["trend_start"], last.isoformat())
@@ -111,6 +123,7 @@ def run_live(today, cfg, cats):
     rows = []
     for k, meta in kws.items():
         v = volumes.get(_norm(k), 0)
+        meta["last_volume"] = v
         r = analyze_keyword(k, meta, v, series.get(k, []), cfg)
         if r["grade"]:
             r["products"] = oa.product_count(k)

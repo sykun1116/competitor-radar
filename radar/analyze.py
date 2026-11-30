@@ -86,10 +86,12 @@ def grade(volume, pat, cfg):
         if pat in FALLING:
             return "B-하락"
         return "B-안정"
+    if volume >= g.get("c_min", 10**9):
+        return "C"
     return None  # 기준 미달 (저장은 하되 알림·대시보드 기본 화면에선 제외)
 
 
-GRADE_ORDER = {"SS": 0, "A": 1, "1.5": 2, "A-안정": 3, "B": 4, "B-하락": 5, "B-안정": 6, None: 9}
+GRADE_ORDER = {"SS": 0, "A": 1, "1.5": 2, "A-안정": 3, "B": 4, "B-하락": 5, "B-안정": 6, "C": 7, None: 9}
 
 
 def status_label(pat, change, age):
