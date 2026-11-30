@@ -1,0 +1,146 @@
+"""매주 실행: 수집 → 분석 → 저장 → 슬랙 알림
+
+  python weekly.py          # 실제 네이버 API로 실행 (키 필요)
+  python weekly.py --demo   # 키 없이 샘플 데이터로 화면/알림 확인
+  python weekly.py --no-slack
+"""
+import argparse
+import datetime as dt
+from pathlib import Path
+
+import yaml
+
+from radar import store
+from radar.analyze import analyze_keyword, GRADE_ORDER
+from radar import slack
+
+ROOT = Path(__file__).resolve().parent
+KST = dt.timezone(dt.timedelta(hours=9))
+
+
+def load_config():
+    cfg = yaml.safe_load((ROOT / "config" / "settings.yaml").read_text(encoding="utf-8"))
+    cats = yaml.safe_load((ROOT / "config" / "categories.yaml").read_text(encoding="utf-8"))
+    return cfg, cats
+
+
+def structure_of(cats):
+    return {g: list(c.keys()) for g, c in cats["groups"].items()}
+
+
+def month_keys(start, end_month):
+    y, m = int(start[:4]), int(start[5:7])
+    out = []
+    while (y, m) <= end_month:
+        out.append(f"{y:04d}-{m:02d}")
+        m += 1
+        if m == 13:
+            y, m = y + 1, 1
+    return out
+
+
+def _norm(k):
+    return k.replace(" ", "").upper()
+
+
+def chunks(xs, n):
+    for i in range(0, len(xs), n):
+        yield xs[i : i + n]
+
+
+def run_live(today, cfg, cats):
+    from radar.naver import SearchAdClient, OpenApiClient
+
+    ad, oa = SearchAdClient(), OpenApiClient()
+    kws = store.load_keywords()
+    exclude = {_norm(x) for x in cats.get("exclude", [])}
+    volumes = {}
+
+    # 1) 직접 지정한 추적 키워드 등록
+    for g, cs in cats["groups"].items():
+        for c, spec in cs.items():
+            for k in spec.get("track") or []:
+                kws.setdefault(k, {"group": g, "category": c, "source": "track", "first_seen": today})
+
+    # 2) 씨앗 키워드 → 연관 키워드에서 신규 발굴
+    added = 0
+    for g, cs in cats["groups"].items():
+        for c, spec in cs.items():
+            for batch in chunks(spec.get("seeds") or [], 5):
+                for row in ad.keyword_tool(batch):
+                    k, v = row["keyword"], row["volume"]
+                    volumes[_norm(k)] = v
+                    if v < cfg["discover_min_volume"] or _norm(k) in exclude:
+                        continue
+                    if k not in kws:
+                        kws[k] = {"group": g, "category": c, "source": "auto", "first_seen": today}
+                        added += 1
+    print(f"[발굴] 신규 키워드 {added}개 추가 (총 {len(kws)}개 추적)")
+
+    # 3) 아직 검색량 없는 추적 키워드 조회
+    missing = [k for k in kws if _norm(k) not in volumes]
+    for batch in chunks(missing, 5):
+        for row in ad.keyword_tool(batch):
+            volumes.setdefault(_norm(row["keyword"]), row["volume"])
+
+    # 4) 데이터랩 추이 (기준 근처 이상인 키워드만 → 일일 호출 한도 1,000회 절약)
+    last = (dt.date.fromisoformat(today).replace(day=1) - dt.timedelta(days=1))
+    months = month_keys(cfg["trend_start"], (last.year, last.month))
+    candidates = [k for k in kws if volumes.get(_norm(k), 0) >= cfg["grade"]["b_min"] * 0.5]
+    series = {}
+    for batch in chunks(candidates, 5):
+        res = oa.trend(batch, cfg["trend_start"], last.isoformat())
+        for k in batch:
+            m = res.get(k, {})
+            series[k] = [m.get(mk, 0.0) for mk in months]
+    print(f"[추이] {len(series)}개 키워드 데이터랩 조회")
+
+    # 5) 분석 + 상품수
+    rows = []
+    for k, meta in kws.items():
+        v = volumes.get(_norm(k), 0)
+        r = analyze_keyword(k, meta, v, series.get(k, []), cfg)
+        if r["grade"]:
+            r["products"] = oa.product_count(k)
+        rows.append(r)
+    store.save_keywords(kws)
+    return rows
+
+
+def finish(today, rows, cfg, cats, send_slack=True):
+    rows.sort(key=lambda r: (GRADE_ORDER[r["grade"]], -r["volume"]))
+    prev_date, prev_rows = store.previous_snapshot(today)
+    changes = store.compare(rows, prev_rows)
+    store.save_snapshot(today, rows, changes, prev_date, structure_of(cats))
+    graded = sum(1 for r in rows if r["grade"])
+    print(
+        f"[저장] {today}: 등급 키워드 {graded}개 / 신규 진입 {len(changes['new_entries'])} "
+        f"/ 상승 {len(changes['upgrades'])} / 하락 {len(changes['downgrades'])}"
+    )
+    if send_slack:
+        latest = {"updated": today, "structure": structure_of(cats), "changes": changes, "rows": rows}
+        slack.send(latest, cfg["alert_top_n"])
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--demo", action="store_true", help="샘플 데이터로 실행")
+    ap.add_argument("--no-slack", action="store_true")
+    ap.add_argument("--date", help="기록 날짜 (기본: 오늘, KST)")
+    a = ap.parse_args()
+
+    cfg, cats = load_config()
+    today = a.date or dt.datetime.now(KST).date().isoformat()
+
+    if a.demo:
+        from radar.demo import demo_weeks
+
+        for date, rows in demo_weeks(today, cfg, cats):
+            finish(date, rows, cfg, cats, send_slack=(date == today and not a.no_slack))
+    else:
+        rows = run_live(today, cfg, cats)
+        finish(today, rows, cfg, cats, send_slack=not a.no_slack)
+
+
+if __name__ == "__main__":
+    main()

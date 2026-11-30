@@ -1,0 +1,42 @@
+name: 주간 급등 경쟁사 수집
+
+on:
+  schedule:
+    - cron: "0 23 * * 0"   # 매주 월요일 오전 8시 (한국시간) = 일요일 23시 UTC
+  workflow_dispatch:        # Actions 탭에서 'Run workflow'로 수동 실행 가능
+
+permissions:
+  contents: write
+
+jobs:
+  weekly:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r requirements.txt
+
+      - name: 수집 → 분석 → 슬랙 알림
+        env:
+          NAVER_AD_API_KEY: ${{ secrets.NAVER_AD_API_KEY }}
+          NAVER_AD_SECRET: ${{ secrets.NAVER_AD_SECRET }}
+          NAVER_AD_CUSTOMER_ID: ${{ secrets.NAVER_AD_CUSTOMER_ID }}
+          NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
+          NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
+          NAVER_LEGACY_CLIENT_ID: ${{ secrets.NAVER_LEGACY_CLIENT_ID }}
+          NAVER_LEGACY_CLIENT_SECRET: ${{ secrets.NAVER_LEGACY_CLIENT_SECRET }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          DASHBOARD_URL: ${{ vars.DASHBOARD_URL }}
+        run: python weekly.py
+
+      - name: 결과 저장 (대시보드 자동 갱신)
+        run: |
+          git config user.name "radar-bot"
+          git config user.email "radar-bot@users.noreply.github.com"
+          git add docs/data
+          git diff --cached --quiet || git commit -m "주간 업데이트 $(date +%F)"
+          git push

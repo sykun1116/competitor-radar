@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>급등 경쟁사 레이더</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root{
+    --bg:#f6f6f4; --card:#fff; --ink:#141414; --sub:#6b6b6b; --line:#e7e6e1;
+    --accent:#ff5a1f; --up:#e5484d; --down:#2f6fdb; --hl:#fff36b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif;font-size:14px}
+  header{background:#0d0d0d;color:#fff;padding:22px 28px 18px}
+  .brand{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+  .brand h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.5px}
+  .brand .meta{color:#a9a9a9;font-size:13px}
+  .tabs{display:flex;gap:6px;margin-top:16px}
+  .tab{background:transparent;border:1px solid #333;color:#ddd;padding:7px 16px;border-radius:999px;cursor:pointer;font:inherit;font-weight:600}
+  .tab.on{background:#fff;color:#0d0d0d;border-color:#fff}
+  main{max-width:1320px;margin:0 auto;padding:22px 24px 60px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px;color:#333}
+  .chip b{font-weight:700;margin-left:4px;color:var(--sub)}
+  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)} .chip.on b{color:#bbb}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .kpi .l{color:var(--sub);font-size:12.5px;font-weight:600}
+  .kpi .v{font-size:28px;font-weight:800;margin-top:4px;letter-spacing:-.5px}
+  .kpi .v small{font-size:13px;color:var(--sub);font-weight:600;margin-left:4px}
+  .changes{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:16px}
+  .changes h3{margin:0 0 10px;font-size:14px}
+  .changes .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+  .changes .lab{font-size:12.5px;color:var(--sub);font-weight:700;width:112px;flex:none}
+  .pill{background:#f2f1ec;border-radius:8px;padding:4px 9px;font-size:13px;cursor:pointer;border:0;font:inherit}
+  .pill:hover{background:var(--hl)}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  .toolbar input[type=search]{flex:1;min-width:200px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit;background:#fff}
+  .toolbar select{border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;background:#fff}
+  .toolbar label{font-size:13px;color:var(--sub);display:flex;gap:6px;align-items:center}
+  .gchips{display:flex;gap:4px;flex-wrap:wrap}
+  .gchip{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 8px;font:inherit;font-size:12.5px;cursor:pointer}
+  .gchip.on{outline:2px solid var(--ink);outline-offset:-1px}
+  .tbl{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:auto}
+  table{width:100%;border-collapse:collapse;min-width:1050px}
+  th{position:sticky;top:0;background:#fafaf8;text-align:left;font-size:12px;color:var(--sub);font-weight:700;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap;user-select:none}
+  th.num,td.num{text-align:right}
+  th .arr{opacity:.4;margin-left:3px}
+  td{padding:10px 12px;border-bottom:1px solid #f0efea;white-space:nowrap;vertical-align:middle}
+  tr.r:hover td{background:#fbfbf7}
+  tr.r{cursor:pointer}
+  .kw{font-weight:700}
+  .new{display:inline-block;margin-left:6px;background:var(--hl);font-size:11px;font-weight:800;padding:1px 6px;border-radius:5px}
+  .cat{color:var(--sub);font-size:12.5px}
+  .g{display:inline-block;padding:3px 8px;border-radius:7px;font-size:12px;font-weight:800}
+  .g-SS{background:#ffd9d9;color:#b4161b} .g-A{background:#ffe8cc;color:#b15a00}
+  .g-15{background:#e7ebf3;color:#3c4b66} .g-Aa{background:#dceeff;color:#1257a8}
+  .g-B{background:#fff4c2;color:#7a5d00} .g-Bd{background:#ececec;color:#555} .g-Ba{background:#e6f2ff;color:#2d6bb3}
+  .st{font-size:13px} .st.up{color:var(--up);font-weight:700} .st.dn{color:var(--down)}
+  .d{font-size:12.5px} .d.up{color:var(--up)} .d.dn{color:var(--down)}
+  .fresh{font-size:12px;color:var(--sub)}
+  .detail td{background:#fcfcfa;padding:16px 18px}
+  .empty{padding:40px;text-align:center;color:var(--sub)}
+  .legend{margin-top:14px;color:var(--sub);font-size:12px;line-height:1.7}
+  @media (max-width:800px){.kpis{grid-template-columns:repeat(2,1fr)} main{padding:16px 12px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><h1>급등 경쟁사 레이더</h1><span class="meta" id="meta">불러오는 중…</span></div>
+  <div class="tabs" id="tabs"></div>
+</header>
+<main>
+  <div class="chips" id="cats"></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="changes" id="changes"></div>
+  <div class="toolbar">
+    <input type="search" id="q" placeholder="키워드 검색">
+    <div class="gchips" id="grades"></div>
+    <select id="pat"><option value="">모든 패턴</option></select>
+    <label><input type="checkbox" id="onlyNew"> 이번 주 신규만</label>
+    <label><input type="checkbox" id="showAll"> 기준 미달 포함</label>
+  </div>
+  <div class="tbl"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
+  <div class="legend">
+    등급: 🔥🔥SS 검색량 50,000+ · 🔥A 10,000+ 성장중 · 📊1.5등급 10,000+ 고점→하락 · 🔵A-안정 10,000+ 안정 · 📌B 5,000~10,000 성장중 · 📉B-하락 · 🔵B-안정<br>
+    검색량 = 네이버 검색광고 월간 검색량(PC+모바일) · 추정매출 = 검색량 × 설정 단가(규모 비교용 대략치) · 추이 = 데이터랩 최근 24개월(키워드별 최고점=100)
+  </div>
+</main>
+<script>
+const GRADES = [["SS","🔥🔥SS","g-SS"],["A","🔥A","g-A"],["1.5","📊1.5등급","g-15"],["A-안정","🔵A-안정","g-Aa"],["B","📌B","g-B"],["B-하락","📉B-하락","g-Bd"],["B-안정","🔵B-안정","g-Ba"]];
+const GORD = Object.fromEntries(GRADES.map((g,i)=>[g[0],i]));
+const UP = new Set(["신규","급가속","재부상","성장중"]), DN = new Set(["고점→하락","하락중"]);
+const S = {group:"전체", cat:null, q:"", grades:new Set(), pat:"", onlyNew:false, showAll:false, sort:"grade", dir:1, open:null};
+let D;
+
+const fmt = n => n==null ? "–" : n.toLocaleString("ko-KR");
+const eok = w => w>=1e8 ? `~${Math.round(w/1e8).toLocaleString()}억` : `~${Math.round(w/1e4).toLocaleString()}만`;
+const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const gb = g => { const x = GRADES.find(v=>v[0]===g); return x ? `<span class="g ${x[2]}">${x[1]}</span>` : `<span class="g g-Bd">미달</span>`; };
+
+function months(n){ // 최근 n개월 라벨 (지난달까지)
+  const d = new Date(D.updated+"T00:00:00"); d.setDate(1); d.setMonth(d.getMonth()-1);
+  const out=[]; for(let i=0;i<n;i++){ out.unshift(`${String(d.getFullYear()).slice(2)}.${String(d.getMonth()+1).padStart(2,"0")}`); d.setMonth(d.getMonth()-1); }
+  return out;
+}
+function spark(t,w=120,h=30,big=false){
+  if(!t||!t.length) return `<span class="fresh">–</span>`;
+  const n=t.length, px=i=>(i/(n-1))*(w-4)+2, py=v=>h-3-(v/100)*(h-6);
+  const pts=t.map((v,i)=>`${px(i).toFixed(1)},${py(v).toFixed(1)}`).join(" ");
+  const last=t[n-1], col = last>=80 ? "#e5484d" : last<=50 ? "#2f6fdb" : "#141414";
+  let extra="";
+  if(big){
+    const ms=months(n);
+    extra = ms.map((m,i)=> i%3===0||i===n-1 ? `<text x="${px(i)}" y="${h+14}" font-size="10" text-anchor="${i===n-1?"end":i===0?"start":"middle"}" fill="#888">${m}</text>`:"").join("")
+      + t.map((v,i)=>`<circle cx="${px(i)}" cy="${py(v)}" r="2.2" fill="${col}"><title>${ms[i]}: ${v}</title></circle>`).join("");
+  }
+  return `<svg width="${w}" height="${h+(big?18:0)}" viewBox="0 0 ${w} ${h+(big?18:0)}"><polygon points="2,${h-3} ${pts} ${w-2},${h-3}" fill="${col}" opacity=".08"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="${big?2:1.5}"/>${extra}</svg>`;
+}
+
+function inScope(r){ return (S.group==="전체"||r.group===S.group) && (!S.cat||r.category===S.cat); }
+function rows(){
+  let rs = D.rows.filter(r => inScope(r) && (S.showAll || r.grade));
+  if(S.q) rs = rs.filter(r=>r.keyword.toLowerCase().includes(S.q.toLowerCase()));
+  if(S.grades.size) rs = rs.filter(r=>S.grades.has(r.grade));
+  if(S.pat) rs = rs.filter(r=>r.pattern===S.pat);
+  if(S.onlyNew) rs = rs.filter(r=>r.is_new);
+  const k=S.sort, dir=S.dir;
+  const val = r => k==="grade" ? [GORD[r.grade]??9, -r.volume] : [r[k]??-Infinity];
+  rs.sort((a,b)=>{ const x=val(a), y=val(b); for(let i=0;i<x.length;i++){ if(x[i]<y[i]) return -dir; if(x[i]>y[i]) return dir; } return 0; });
+  return rs;
+}
+
+function renderTabs(){
+  const gs=["전체",...Object.keys(D.structure)];
+  tabs.innerHTML = gs.map(g=>`<button class="tab ${S.group===g?"on":""}" data-g="${g}">${g}</button>`).join("");
+  tabs.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{S.group=b.dataset.g;S.cat=null;render();});
+}
+function renderCats(){
+  const graded = D.rows.filter(r=>r.grade);
+  const groups = S.group==="전체" ? Object.keys(D.structure) : [S.group];
+  const all = graded.filter(r=>S.group==="전체"||r.group===S.group).length;
+  let h = `<button class="chip ${!S.cat?"on":""}" data-c="">전체<b>${all}</b></button>`;
+  for(const g of groups) for(const c of D.structure[g]){
+    const n = graded.filter(r=>r.group===g&&r.category===c).length;
+    h += `<button class="chip ${S.cat===c?"on":""}" data-c="${c}">${c}<b>${n}</b></button>`;
+  }
+  cats.innerHTML=h;
+  cats.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{S.cat=b.dataset.c||null;render();});
+}
+function renderKpis(){
+  const rs = D.rows.filter(r=>inScope(r)&&r.grade);
+  const ss = rs.filter(r=>r.grade==="SS").length, nw = rs.filter(r=>r.is_new).length;
+  const hot = rs.filter(r=>r.pattern==="급가속"||r.pattern==="재부상"||r.pattern==="신규").length;
+  const rev = rs.reduce((a,r)=>a+r.revenue,0);
+  kpis.innerHTML = [
+    ["추적 중인 등급 키워드", `${rs.length}<small>개</small>`],
+    ["🔥🔥SS 등급", `${ss}<small>개</small>`],
+    ["⭐ 이번 주 신규 진입", `${nw}<small>개</small>`],
+    ["급가속·재부상·신규", `${hot}<small>개</small>`],
+  ].map(([l,v])=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div></div>`).join("");
+}
+function renderChanges(){
+  const by = Object.fromEntries(D.rows.map(r=>[r.keyword,r]));
+  const pick = ks => ks.map(k=>by[k]).filter(r=>r&&inScope(r));
+  const ne = pick(D.changes.new_entries), up = pick(D.changes.upgrades), dn = pick(D.changes.downgrades);
+  const hot = D.rows.filter(r=>inScope(r)&&r.grade&&(r.pattern==="급가속"||r.pattern==="재부상")).sort((a,b)=>b.change-a.change).slice(0,8);
+  const pills = rs => rs.length ? rs.map(r=>`<button class="pill" data-k="${esc(r.keyword)}">${esc(r.keyword)} <span class="cat">${r.category}</span></button>`).join("") : `<span class="cat">없음</span>`;
+  changes.innerHTML = `<h3>이번 주 변화 ${D.prev_date?`<span class="cat">(${D.prev_date} 대비)</span>`:""}</h3>
+    <div class="row"><span class="lab">⭐ 신규 진입</span>${pills(ne)}</div>
+    <div class="row"><span class="lab">▲ 등급 상승</span>${pills(up)}</div>
+    <div class="row"><span class="lab">🚀 급가속·재부상</span>${pills(hot)}</div>
+    ${dn.length?`<div class="row"><span class="lab">▼ 등급 하락</span>${pills(dn)}</div>`:""}`;
+  changes.querySelectorAll(".pill").forEach(b=>b.onclick=()=>{S.q=b.dataset.k;q.value=S.q;S.open=S.q;renderTable();});
+}
+const COLS=[["#",null],["등급","grade"],["키워드","keyword"],["카테고리","category"],["검색량","volume","num"],["주간변화","vol_delta","num"],["추정매출","revenue","num"],["상태","change"],["신생도","age"],["24개월 추이",null],["상품수","products","num"]];
+function renderTable(){
+  th.innerHTML = "<tr>"+COLS.map(([l,k,c])=>`<th class="${c||""}" data-k="${k||""}">${l}${k&&S.sort===k?`<span class="arr">${S.dir>0?"▲":"▼"}</span>`:""}</th>`).join("")+"</tr>";
+  th.querySelectorAll("th").forEach(t=>t.onclick=()=>{const k=t.dataset.k; if(!k) return; if(S.sort===k) S.dir*=-1; else {S.sort=k;S.dir=(k==="keyword"||k==="category"||k==="grade")?1:-1;} renderTable();});
+  const rs = rows();
+  if(!rs.length){ tb.innerHTML=`<tr><td colspan="11" class="empty">조건에 맞는 키워드가 없어요</td></tr>`; return; }
+  tb.innerHTML = rs.map((r,i)=>{
+    const sc = UP.has(r.pattern)?"up":DN.has(r.pattern)?"dn":"";
+    const d = r.vol_delta==null ? `<span class="d">–</span>` : `<span class="d ${r.vol_delta>0?"up":r.vol_delta<0?"dn":""}">${r.vol_delta>0?"+":""}${r.vol_delta}%</span>`;
+    let h = `<tr class="r" data-k="${esc(r.keyword)}"><td class="cat">${i+1}</td><td>${gb(r.grade)}</td>
+      <td><span class="kw">${esc(r.keyword)}</span>${r.is_new?'<span class="new">NEW</span>':""}</td>
+      <td class="cat">${r.group} · ${r.category}</td><td class="num"><b>${fmt(r.volume)}</b></td><td class="num">${d}</td>
+      <td class="num">${eok(r.revenue)}</td><td><span class="st ${sc}">${esc(r.status)}</span></td>
+      <td class="fresh">${r.freshness}</td><td>${spark(r.trend)}</td><td class="num cat">${fmt(r.products)}</td></tr>`;
+    if(S.open===r.keyword){
+      h += `<tr class="detail"><td colspan="11"><div style="display:flex;gap:28px;align-items:center;flex-wrap:wrap">
+        <div>${spark(r.trend,560,110,true)}</div>
+        <div style="line-height:1.9;font-size:13px">
+          <div><b>${esc(r.keyword)}</b> ${gb(r.grade)} ${r.prev_grade&&r.prev_grade!==r.grade?`<span class="cat">(지난주 ${r.prev_grade})</span>`:""}</div>
+          <div>패턴: <b>${r.pattern}</b> ${r.change?`(${r.change>0?"+":""}${r.change}%)`:""}</div>
+          <div>검색 시작 후 ${r.age}개월 · 처음 추적 ${r.first_seen||"–"} · ${r.source==="auto"?"자동 발굴":"직접 추가"}</div>
+          <div><a href="https://search.shopping.naver.com/search/all?query=${encodeURIComponent(r.keyword)}" target="_blank">네이버쇼핑 ↗</a> ·
+               <a href="https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=KR&q=${encodeURIComponent(r.keyword)}" target="_blank">메타 광고 라이브러리 ↗</a> ·
+               <a href="https://datalab.naver.com/keyword/trendSearch.naver" target="_blank">데이터랩 ↗</a></div>
+        </div></div></td></tr>`;
+    }
+    return h;
+  }).join("");
+  tb.querySelectorAll("tr.r").forEach(t=>t.onclick=e=>{ if(e.target.tagName==="A") return; S.open = S.open===t.dataset.k?null:t.dataset.k; renderTable(); });
+}
+function renderFilters(){
+  grades.innerHTML = GRADES.map(g=>`<button class="gchip ${S.grades.has(g[0])?"on":""}" data-g="${g[0]}">${g[1]}</button>`).join("");
+  grades.querySelectorAll(".gchip").forEach(b=>b.onclick=()=>{const g=b.dataset.g; S.grades.has(g)?S.grades.delete(g):S.grades.add(g); renderFilters(); renderTable();});
+}
+function render(){ renderTabs(); renderCats(); renderKpis(); renderChanges(); renderTable(); }
+
+function init(data){
+  D=data;
+  meta.textContent = `마지막 업데이트 ${D.updated}${D.prev_date?` · 지난주(${D.prev_date}) 대비`:""} · 매주 월요일 자동 갱신`;
+  [...new Set(D.rows.map(r=>r.pattern))].sort().forEach(p=>pat.insertAdjacentHTML("beforeend",`<option>${p}</option>`));
+  q.oninput=()=>{S.q=q.value;renderTable();};
+  pat.onchange=()=>{S.pat=pat.value;renderTable();};
+  onlyNew.onchange=()=>{S.onlyNew=onlyNew.checked;renderTable();};
+  showAll.onchange=()=>{S.showAll=showAll.checked;renderTable();};
+  renderFilters(); render();
+}
+if(window.__DATA__) init(window.__DATA__);
+else fetch("data/latest.json",{cache:"no-store"}).then(r=>r.json()).then(init)
+  .catch(()=>{meta.textContent="데이터를 불러오지 못했어요 (docs/data/latest.json 확인)";});
+</script>
+</body>
+</html>
